@@ -154,3 +154,203 @@ QImage ImageEffectProcessor::applyGrayscaleConversionLinear(QImage oldImage)
 
     return newImageGrayscale;
 }
+
+std::tuple<float, float, float> ImageEffectProcessor::transformSmoothingFilter(
+    std::vector<QRgb *> &data, size_t N, size_t M, std::vector<std::vector<float>> mask)
+{
+    float red_sum = 0.0f;
+    float green_sum = 0.0f;
+    float blue_sum = 0.0f;
+
+    for (int y = 0; y < M; ++y) {
+        for (int x = 0; x < N; ++x) {
+            red_sum += qRed(data[y][x]) * mask[y][x];
+            green_sum += qGreen(data[y][x]) * mask[y][x];
+            blue_sum += qBlue(data[y][x]) * mask[y][x];
+        }
+    }
+    return std::make_tuple(red_sum, green_sum, blue_sum);
+}
+
+std::tuple<float, float, float> ImageEffectProcessor::transformMedianFilter(
+    std::vector<QRgb *> &data, size_t N, size_t M, std::vector<std::vector<float>> mask)
+{
+    std::vector<int> red_values;
+    std::vector<int> green_values;
+    std::vector<int> blue_values;
+
+    for (int y = 0; y < M; ++y) {
+        for (int x = 0; x < N; ++x) {
+            red_values.push_back(qRed(data[y][x]) * mask[y][x]);
+            green_values.push_back(qGreen(data[y][x]) * mask[y][x]);
+            blue_values.push_back(qBlue(data[y][x]) * mask[y][x]);
+        }
+    }
+
+    std::sort(red_values.begin(), red_values.end());
+    std::sort(green_values.begin(), green_values.end());
+    std::sort(blue_values.begin(), blue_values.end());
+
+    return std::make_tuple(red_values[red_values.size() / 2],
+                           green_values[green_values.size() / 2],
+                           blue_values[blue_values.size() / 2]);
+}
+
+void ImageEffectProcessor::convoluteScanline(std::vector<QRgb *> scanlines,
+                                             std::vector<std::vector<float>> mask,
+                                             QRgb *out,
+                                             size_t len,
+                                             TransformFunction fnc,
+                                             size_t x_offset)
+{
+    assert(x_offset < len);
+
+    const size_t mask_height = mask.size();
+    const size_t mask_width = mask[0].size();
+
+    std::vector<QRgb *> matrix_start(mask_height);
+
+    for (int x = x_offset; x < len - x_offset; ++x) {
+        for (int h = 0; h < mask_height; ++h)
+            matrix_start[h] = scanlines[h] + x - x_offset;
+
+        QRgb &rgb = out[x];
+        auto [red_conv, green_conv, blue_conv] = ConvolutionUtil::convolution(matrix_start,
+                                                                              mask,
+                                                                              mask_height,
+                                                                              mask_width,
+                                                                              fnc);
+
+        rgb = qRgb((int) red_conv, (int) green_conv, (int) blue_conv);
+    }
+}
+
+std::vector<QRgb *> ImageEffectProcessor::getScanlineRange(QImage image,
+                                                           int range_start,
+                                                           int range_end,
+                                                           QRgb *fake_scanline)
+{
+    assert(range_end > range_start);
+
+    size_t ret_size = range_end - range_start + 1;
+    std::vector<QRgb *> ret(ret_size, nullptr);
+
+    for (size_t i = 0; i < ret_size; ++i) {
+        int y_pos = range_start + i;
+
+        if (y_pos < 0 || y_pos >= image.height())
+            ret[i] = fake_scanline;
+        else
+            ret[i] = reinterpret_cast<QRgb *>(image.scanLine(y_pos));
+    }
+
+    return ret;
+}
+
+std::vector<std::vector<QRgb>> ImageEffectProcessor::createRgbMatrixFromImage(
+    QImage image, int center_x, int center_y, size_t width, size_t height, QRgb default_value)
+{
+    using Matrix = std::vector<std::vector<QRgb>>;
+
+    int x_offset = width / 2;
+    int y_offset = height / 2;
+
+    Matrix matrix(height, std::vector<QRgb>(width, default_value));
+
+    for (int y = center_y - y_offset, m_y = 0; y <= center_y + y_offset; ++y, ++m_y)
+        for (int x = center_x - x_offset, m_x = 0; x <= center_x + x_offset; ++x, ++m_x)
+            if (y < 0 || x < 0 || y >= image.height() || x >= image.width())
+                continue;
+            else
+                matrix[m_y][m_x] = reinterpret_cast<const QRgb *>(image.constScanLine(y))[x];
+
+    return matrix;
+}
+
+QImage ImageEffectProcessor::applyConvolution(QImage oldImage,
+                                              std::vector<std::vector<float>> mask,
+                                              TransformFunction fnc)
+{
+    QImage newImage(oldImage.width(), oldImage.height(), QImage::Format::Format_RGB32);
+
+    const size_t mask_height = mask.size();
+    const size_t mask_width = mask[0].size();
+
+    const int height_offset = mask.size() / 2;
+    const int width_offset = mask[0].size() / 2;
+
+    // middle
+    for (int y = height_offset; y < oldImage.height() - height_offset; ++y) {
+        std::vector<QRgb *> scanlines = getScanlineRange(oldImage,
+                                                         y - height_offset,
+                                                         y + height_offset);
+
+        QRgb *new_line = reinterpret_cast<QRgb *>(newImage.scanLine(y));
+
+        convoluteScanline(scanlines, mask, new_line, oldImage.width(), fnc, width_offset);
+    }
+
+    const size_t fake_scanline_size = std::max(oldImage.width(), oldImage.height());
+    constexpr unsigned int fake_scanline_default_value = 0x00000000;
+    std::vector<QRgb> fake_scanline(fake_scanline_size, fake_scanline_default_value);
+
+    // top border no corners
+    for (int y = 0; y < height_offset; ++y) {
+        std::vector<QRgb *> scanlines = getScanlineRange(oldImage,
+                                                         y - height_offset,
+                                                         y + height_offset,
+                                                         fake_scanline.data());
+
+        QRgb *new_line = reinterpret_cast<QRgb *>(newImage.scanLine(y));
+
+        convoluteScanline(scanlines, mask, new_line, oldImage.width(), fnc, width_offset);
+    }
+
+    // bottom border no corners
+    for (int y = oldImage.height() - height_offset; y < oldImage.height(); ++y) {
+        std::vector<QRgb *> scanlines = getScanlineRange(oldImage,
+                                                         y - height_offset,
+                                                         y + height_offset,
+                                                         fake_scanline.data());
+
+        QRgb *new_line = reinterpret_cast<QRgb *>(newImage.scanLine(y));
+
+        convoluteScanline(scanlines, mask, new_line, oldImage.width(), fnc, width_offset);
+    }
+
+    // side border with corners
+    for (int y = 0; y < oldImage.height(); ++y) {
+        QRgb *new_line = reinterpret_cast<QRgb *>(newImage.scanLine(y));
+        // left
+        for (int x = 0; x < width_offset; ++x) {
+            std::vector<std::vector<QRgb>> matrix = createRgbMatrixFromImage(oldImage,
+                                                                             x,
+                                                                             y,
+                                                                             mask_width,
+                                                                             mask_height);
+
+            auto [red_conv, green_conv, blue_conv] = ConvolutionUtil::convolutionByValue(matrix,
+                                                                                         mask,
+                                                                                         fnc);
+
+            new_line[x] = qRgb((int) red_conv, (int) green_conv, (int) blue_conv);
+        }
+
+        // right
+        for (int x = oldImage.width() - width_offset; x < oldImage.width(); ++x) {
+            std::vector<std::vector<QRgb>> matrix = createRgbMatrixFromImage(oldImage,
+                                                                             x,
+                                                                             y,
+                                                                             mask_width,
+                                                                             mask_height);
+
+            auto [red_conv, green_conv, blue_conv] = ConvolutionUtil::convolutionByValue(matrix,
+                                                                                         mask,
+                                                                                         fnc);
+
+            new_line[x] = qRgb((int) red_conv, (int) green_conv, (int) blue_conv);
+        }
+    }
+
+    return newImage;
+}

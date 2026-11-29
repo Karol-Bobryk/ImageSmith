@@ -66,6 +66,9 @@ void MainWindow::loadImage(bool /* unused */)
         return;
     }
 
+    if (image.format() != QImage::Format_RGB32)
+        image = image.convertToFormat(QImage::Format_RGB32);
+
     ui->image_label->setPixmap(QPixmap::fromImage(image));
 }
 
@@ -76,7 +79,11 @@ void MainWindow::applyEffect(bool /* unused */)
         QMessageBox::information(this, "Failed to apply a filter", "You have to load an image");
         return;
     }
+
     ImageEffect effect = ImageEffectUtil::getEffectById(ui->comboBox->currentIndex());
+
+    if (image.format() != QImage::Format_RGB32)
+        image = image.convertToFormat(QImage::Format_RGB32);
 
     switch (effect) {
     case ImageEffect::ADD_VALUE: {
@@ -141,6 +148,32 @@ void MainWindow::applyEffect(bool /* unused */)
 
     case ImageEffect::CONVERT_TO_GRAYSCALE_2: {
         image = ImageEffectProcessor::applyGrayscaleConversionLinear(image);
+
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
+        break;
+    }
+    case ImageEffect::SMOOTHING_FILTER: {
+        std::vector<std::vector<float>> mask = {{1.0f / 9.0f, 1.0f / 9.0f, 1.0f / 9.0f},
+                                                {1.0f / 9.0f, 1.0f / 9.0f, 1.0f / 9.0f},
+                                                {1.0f / 9.0f, 1.0f / 9.0f, 1.0f / 9.0f}};
+        image
+            = ImageEffectProcessor::applyConvolution(image,
+                                                     mask,
+                                                     ImageEffectProcessor::transformSmoothingFilter);
+
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
+        break;
+    }
+    case ImageEffect::MEDIAN_FILTER: {
+        std::vector<std::vector<float>> mask = {{1.0f, 1.0f, 1.0f},
+                                                {1.0f, 1.0f, 1.0f},
+                                                {1.0f, 1.0f, 1.0f}};
+        qInfo() << image;
+        image = ImageEffectProcessor::applyConvolution(image,
+                                                       mask,
+                                                       ImageEffectProcessor::transformMedianFilter);
 
         ui->image_label->setPixmap(QPixmap::fromImage(image));
 
