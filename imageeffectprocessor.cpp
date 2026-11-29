@@ -172,6 +172,30 @@ std::tuple<float, float, float> ImageEffectProcessor::transformSmoothingFilter(
     return std::make_tuple(red_sum, green_sum, blue_sum);
 }
 
+std::tuple<float, float, float> ImageEffectProcessor::transformMedianFilter(
+    std::vector<QRgb *> &data, size_t N, size_t M, std::vector<std::vector<float>> mask)
+{
+    std::vector<int> red_values;
+    std::vector<int> green_values;
+    std::vector<int> blue_values;
+
+    for (int y = 0; y < M; ++y) {
+        for (int x = 0; x < N; ++x) {
+            red_values.push_back(qRed(data[y][x]) * mask[y][x]);
+            green_values.push_back(qGreen(data[y][x]) * mask[y][x]);
+            blue_values.push_back(qBlue(data[y][x]) * mask[y][x]);
+        }
+    }
+
+    std::sort(red_values.begin(), red_values.end());
+    std::sort(green_values.begin(), green_values.end());
+    std::sort(blue_values.begin(), blue_values.end());
+
+    return std::make_tuple(red_values[red_values.size() / 2],
+                           green_values[green_values.size() / 2],
+                           blue_values[blue_values.size() / 2]);
+}
+
 void ImageEffectProcessor::convoluteScanline(std::vector<QRgb *> scanlines,
                                              std::vector<std::vector<float>> mask,
                                              QRgb *out,
@@ -232,10 +256,6 @@ std::vector<std::vector<QRgb>> ImageEffectProcessor::createRgbMatrixFromImage(
     int y_offset = height / 2;
 
     Matrix matrix(height, std::vector<QRgb>(width, default_value));
-
-    std::vector<QRgb *> scanlines = getScanlineRange(image,
-                                                     (int) center_y - y_offset,
-                                                     (int) center_y + y_offset);
 
     for (int y = center_y - y_offset, m_y = 0; y <= center_y + y_offset; ++y, ++m_y)
         for (int x = center_x - x_offset, m_x = 0; x <= center_x + x_offset; ++x, ++m_x)

@@ -19,6 +19,11 @@ std::tuple<float, float, float> transformSmoothingFilter(std::vector<QRgb *> &da
                                                          size_t N,
                                                          size_t M,
                                                          std::vector<std::vector<float>> mask);
+
+std::tuple<float, float, float> transformMedianFilter(std::vector<QRgb *> &data,
+                                                      size_t N,
+                                                      size_t M,
+                                                      std::vector<std::vector<float>> mask);
 QImage applyConvolution(QImage oldImage,
                         std::vector<std::vector<float>> mask,
                         TransformFunction fnc);
