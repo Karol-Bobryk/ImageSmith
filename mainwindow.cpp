@@ -170,11 +170,24 @@ void MainWindow::applyEffect(bool /* unused */)
         std::vector<std::vector<float>> mask = {{1.0f, 1.0f, 1.0f},
                                                 {1.0f, 1.0f, 1.0f},
                                                 {1.0f, 1.0f, 1.0f}};
-        qInfo() << image;
         image = ImageEffectProcessor::applyConvolution(image,
                                                        mask,
                                                        ImageEffectProcessor::transformMedianFilter);
 
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
+        break;
+    }
+    case ImageEffect::EDGE_DETECT: {
+        std::vector<std::vector<float>> mask = {{1.0f, 1.0f, 1.0f},
+                                                {1.0f, 1.0f, 1.0f},
+                                                {1.0f, 1.0f, 1.0f}};
+        image = image.convertedTo(QImage::Format_Grayscale8);
+
+        image = ImageEffectProcessor::applyConvolutionGrayscale(
+            image, mask, ImageEffectProcessor::transformEdgeFilter);
+
+        image = image.convertedTo(QImage::Format_RGB32);
         ui->image_label->setPixmap(QPixmap::fromImage(image));
 
         break;

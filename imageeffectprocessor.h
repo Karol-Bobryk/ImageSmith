@@ -24,9 +24,19 @@ std::tuple<float, float, float> transformMedianFilter(std::vector<QRgb *> &data,
                                                       size_t N,
                                                       size_t M,
                                                       std::vector<std::vector<float>> mask);
+
+uchar transformEdgeFilter(std::vector<uchar *> &data,
+                          size_t N,
+                          size_t M,
+                          std::vector<std::vector<float>> mask);
+
 QImage applyConvolution(QImage oldImage,
                         std::vector<std::vector<float>> mask,
                         TransformFunction fnc);
+
+QImage applyConvolutionGrayscale(QImage oldImage,
+                                 std::vector<std::vector<float>> mask,
+                                 TransformFunctionGrayscale fnc);
 
 void convoluteScanline(
     std::vector<QRgb *> scanlines,
@@ -37,6 +47,13 @@ void convoluteScanline(
     size_t x_offset = 0 // this is the offset taken from both the left and right of the scanline
 );
 
+void convoluteScanlineGrayscale(std::vector<uchar *> scanlines,
+                                std::vector<std::vector<float>> mask,
+                                uchar *out,
+                                size_t len,
+                                TransformFunctionGrayscale fnc,
+                                size_t x_offset);
+
 std::vector<QRgb *> getScanlineRange(
     QImage image,
     int range_start,
@@ -44,6 +61,12 @@ std::vector<QRgb *> getScanlineRange(
     QRgb *fake_scanline = nullptr // used for out of bounds scanline requests,
                                   // has to be allocated by the user
 );
+
+std::vector<uchar *> getScanlineRangeGrayscale(QImage image,
+                                               int range_start,
+                                               int range_end,
+                                               uchar *fake_scanline = nullptr);
+
 // if data is taken out of range this function will compensate  by default value
 std::vector<std::vector<QRgb>> createRgbMatrixFromImage(QImage image,
                                                         int center_x,
@@ -51,6 +74,13 @@ std::vector<std::vector<QRgb>> createRgbMatrixFromImage(QImage image,
                                                         size_t width,
                                                         size_t height,
                                                         QRgb default_value = 0x00000000);
+
+std::vector<std::vector<uchar>> createGrayscaleMatrixFromImage(QImage image,
+                                                               int center_x,
+                                                               int center_y,
+                                                               size_t width,
+                                                               size_t height,
+                                                               uchar default_value = 0x0);
 }; // namespace ImageEffectProcessor
 
 #endif // IMAGEEFFECTPROCESSOR_H
