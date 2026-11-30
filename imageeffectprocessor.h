@@ -25,6 +25,11 @@ std::tuple<float, float, float> transformMedianFilter(std::vector<QRgb *> &data,
                                                       size_t M,
                                                       std::vector<std::vector<float>> mask);
 
+uchar transformHighPass(std::vector<uchar *> &data,
+                        size_t N,
+                        size_t M,
+                        std::vector<std::vector<float>> mask);
+
 uchar transformEdgeFilter(std::vector<uchar *> &data,
                           size_t N,
                           size_t M,

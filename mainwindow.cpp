@@ -192,6 +192,21 @@ void MainWindow::applyEffect(bool /* unused */)
 
         break;
     }
+    case ImageEffect::HIGH_PASS_FILTER: {
+        std::vector<std::vector<float>> mask = {{1.0f, 1.0f, 1.0f},
+                                                {1.0f, -8.0f, 1.0f},
+                                                {1.0f, 1.0f, 1.0f}};
+
+        image = image.convertedTo(QImage::Format_Grayscale8);
+
+        image = ImageEffectProcessor::applyConvolutionGrayscale(
+            image, mask, ImageEffectProcessor::transformHighPass);
+
+        image = image.convertedTo(QImage::Format_RGB32);
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
+        break;
+    }
     }
 }
 

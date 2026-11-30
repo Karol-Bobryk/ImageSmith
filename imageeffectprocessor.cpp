@@ -169,6 +169,7 @@ std::tuple<float, float, float> ImageEffectProcessor::transformSmoothingFilter(
             blue_sum += qBlue(data[y][x]) * mask[y][x];
         }
     }
+
     return std::make_tuple(red_sum, green_sum, blue_sum);
 }
 
@@ -221,7 +222,24 @@ uchar ImageEffectProcessor::transformEdgeFilter(std::vector<uchar *> &data,
     double magnitude = std::sqrt(gx * gx + gy * gy);
 
     return std::min((int) magnitude, 255);
-    ;
+}
+
+uchar ImageEffectProcessor::transformHighPass(std::vector<uchar *> &data,
+                                              size_t N,
+                                              size_t M,
+                                              std::vector<std::vector<float>> mask)
+{
+    float value_sum = 0.0f;
+
+    for (int y = 0; y < M; ++y) {
+        for (int x = 0; x < N; ++x) {
+            value_sum += data[y][x] * mask[y][x];
+        }
+    }
+
+    value_sum = std::min(value_sum, 255.0f);
+
+    return (int) value_sum;
 }
 
 void ImageEffectProcessor::convoluteScanline(std::vector<QRgb *> scanlines,
