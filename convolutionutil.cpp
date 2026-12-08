@@ -1,4 +1,5 @@
 #include "convolutionutil.h"
+#include "cmath"
 
 [[nodiscard]] ConvolutionUtil::RgbTuple ConvolutionUtil::convolution(
     std::vector<QRgb *> data, NormalizedMask mask, size_t N, size_t M, TransformPixels transform)
@@ -39,4 +40,39 @@
         data_adapter[i] = data[i].data();
 
     return transform(data_adapter, M, N, mask);
+}
+
+std::vector<std::vector<float>> ConvolutionUtil::generateGaussianMask(float k, size_t n)
+{
+    std::vector<std::vector<float>> mask(
+        n, std::vector<float>(n, 0.0f)
+    );
+
+    float sigma = k / 2.355f;
+
+    float center = (n - 1) / 2.0f;
+    float sum = 0.0f;
+
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j < n; ++j) {
+
+            float x = i - center;
+            float y = j - center;
+
+            float value = std::exp(
+                -(x * x + y * y) / (2.0f * sigma * sigma)
+            );
+
+            mask[j][i] = value;
+            sum += value;
+        }
+    }
+
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j < n; ++j) {
+            mask[j][i] /= sum;
+        }
+    }
+
+    return mask;
 }

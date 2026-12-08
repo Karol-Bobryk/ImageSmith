@@ -3,7 +3,7 @@
 
 #include <QRgb>
 #include <cstddef>
-#include <qdebug.h>
+#include <functional>
 #include <vector>
 
 namespace ConvolutionUtil {
@@ -33,6 +33,8 @@ using TransformPixelsGrayscale
 [[nodiscard]] uchar convolutionGrayscaleByValue(std::vector<std::vector<uchar>> data,
                                                 NormalizedMask mask,
                                                 TransformPixelsGrayscale transform);
+
+[[nodiscard]] std::vector<std::vector<float>> generateGaussianMask(float k, size_t n);
 }; // namespace ConvolutionUtil
 
 using TransformFunction = ConvolutionUtil::TransformPixels;

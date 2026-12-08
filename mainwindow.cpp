@@ -8,6 +8,7 @@
 #include "ImageEffectUtil.h"
 #include "imageeffectprocessor.h"
 #include "modalvaluegrabber.hpp"
+#include "convolutionutil.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -207,7 +208,29 @@ void MainWindow::applyEffect(bool /* unused */)
 
         break;
     }
+
+    case ImageEffect::GAUSSIAN_BLUR: {
+
+
+        float len = ModalValueGrabber::getFloatFromUser(this);
+
+        int mask_size = 2*ceil(3.0f*len) +1;
+
+        auto mask = ConvolutionUtil::generateGaussianMask(len, mask_size);
+
+        image
+            = ImageEffectProcessor::applyConvolution(image,
+                                                             mask,
+                                                     ImageEffectProcessor::transformSmoothingFilter);
+
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
+        break;
     }
+    case ImageEffectUtil::ImageEffect::CONVOLUTION: {
+        break;
+}
+}
 }
 
 MainWindow::~MainWindow()
