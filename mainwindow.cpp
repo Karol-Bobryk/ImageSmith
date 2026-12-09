@@ -228,8 +228,18 @@ void MainWindow::applyEffect(bool /* unused */)
         break;
     }
     case ImageEffectUtil::ImageEffect::CONVOLUTION: {
+        // TODO: add loading mask
+        std::vector<std::vector<float>> mask2 = ModalValueGrabber::loadMaskFromFileByModal(this);
+
+        image
+            = ImageEffectProcessor::applyConvolution(image,
+                                                     mask2,
+                                                     ImageEffectProcessor::transformSmoothingFilter);
+
+        ui->image_label->setPixmap(QPixmap::fromImage(image));
+
         break;
-}
+    }
 }
 }
 

@@ -1,140 +1,199 @@
 #ifndef MODALVALUEGRABBER_H
 #define MODALVALUEGRABBER_H
 
+#include "userinpututil.h"
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QRgb>
 #include <QRgbaFloat>
 #include <QWidget>
 #include <QtGui/qrgb.h>
-#include "userinpututil.h"
 
-class ModalValueGrabber : public QDialog
-{
-    Q_OBJECT
+class ModalValueGrabber : public QDialog {
+  Q_OBJECT
 public:
-    explicit ModalValueGrabber(QWidget *parent = nullptr, size_t N = 1)
-        : QDialog(parent)
-        , N{N}
-        , labels({})
-        , edits{(qsizetype) N}
-        , form_layout{new QFormLayout(this)}
-    {}
+  explicit ModalValueGrabber(QWidget *parent = nullptr, size_t N = 1)
+      : QDialog(parent), N{N}, labels({}), edits{(qsizetype)N},
+        form_layout{new QFormLayout(this)} {}
 
-    explicit ModalValueGrabber(QWidget *parent = nullptr,
-                               size_t N = 1,
-                               std::initializer_list<std::string_view> labels = {})
-        : QDialog(parent)
-        , N{N}
-        , edits{(qsizetype) N}
-        , form_layout{new QFormLayout(this)}
-    {
-        addLabels(labels);
-        initializeLayout();
+  explicit ModalValueGrabber(
+      QWidget *parent = nullptr, size_t N = 1,
+      std::initializer_list<std::string_view> labels = {})
+      : QDialog(parent), N{N}, edits{(qsizetype)N},
+        form_layout{new QFormLayout(this)} {
+    addLabels(labels);
+    initializeLayout();
+  }
+
+  void addLabels(std::initializer_list<std::string_view> labels) {
+    if (labels.size() != N)
+      throw std::runtime_error(
+          "The amount of labels does not match the number dialog boxes");
+    this->labels = labels;
+  }
+
+  void initializeLayout() {
+    if (labels.empty())
+      throw std::runtime_error(
+          "Cannot initialize layout without specifying the labels first");
+
+    for (int i = 0; i < N; ++i) {
+      edits[i] = new QLineEdit(this);
+      form_layout->addRow(
+          QString::fromLatin1(labels[i].data(), labels[i].size()), edits[i]);
     }
 
-    void addLabels(std::initializer_list<std::string_view> labels)
-    {
-        if (labels.size() != N)
-            throw std::runtime_error("The amount of labels does not match the number dialog boxes");
-        this->labels = labels;
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, Qt::Horizontal, this);
+    form_layout->addWidget(buttonBox);
+
+    bool conn = connect(buttonBox, &QDialogButtonBox::accepted, this,
+                        &ModalValueGrabber::accept);
+    Q_ASSERT(conn);
+
+    conn = connect(buttonBox, &QDialogButtonBox::rejected, this,
+                   &ModalValueGrabber::reject);
+
+    Q_ASSERT(conn);
+  }
+
+  [[nodiscard]] QList<QString> execModal() {
+    if (labels.size() != edits.size() || labels.size() != N)
+      throw std::runtime_error(
+          "Modal initialization was not performed correctly");
+
+    const int ret = exec();
+
+    QList<QString> return_values(N);
+
+    if (ret == QDialog::Rejected)
+      return return_values;
+
+    for (int i = 0; i < N; ++i) {
+      return_values[i] = edits[i]->text();
     }
 
-    void initializeLayout()
-    {
-        if (labels.empty())
-            throw std::runtime_error(
-                "Cannot initialize layout without specifying the labels first");
+    return return_values;
+  }
 
-        for (int i = 0; i < N; ++i) {
-            edits[i] = new QLineEdit(this);
-            form_layout->addRow(QString::fromLatin1(labels[i].data(), labels[i].size()), edits[i]);
-        }
+  [[nodiscard]] static QRgb getRgbaFromUser(QWidget *parent) {
+    ModalValueGrabber modal(parent, 4, {"r", "g", "b", "a"});
+    QList user_vals = modal.execModal();
 
-        QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok
-                                                               | QDialogButtonBox::Cancel,
-                                                           Qt::Horizontal,
-                                                           this);
-        form_layout->addWidget(buttonBox);
+    float d_red = UserInputUtil::deserialize(user_vals[0], InputType::RGBA_UNIT)
+                      .value_or(0);
+    float d_green =
+        UserInputUtil::deserialize(user_vals[1], InputType::RGBA_UNIT)
+            .value_or(0);
+    float d_blue =
+        UserInputUtil::deserialize(user_vals[2], InputType::RGBA_UNIT)
+            .value_or(0);
+    float d_alpha =
+        UserInputUtil::deserialize(user_vals[3], InputType::RGBA_UNIT)
+            .value_or(0);
 
-        bool conn = connect(buttonBox,
-                            &QDialogButtonBox::accepted,
-                            this,
-                            &ModalValueGrabber::accept);
-        Q_ASSERT(conn);
+    return qRgba(d_red, d_green, d_blue, d_alpha);
+  }
 
-        conn = connect(buttonBox, &QDialogButtonBox::rejected, this, &ModalValueGrabber::reject);
+  [[nodiscard]] static QRgbaFloat<float> getRgbaFloatFromUser(QWidget *parent) {
+    ModalValueGrabber modal(parent, 4, {"r", "g", "b", "a"});
+    QList user_vals = modal.execModal();
 
-        Q_ASSERT(conn);
+    float d_red =
+        UserInputUtil::deserialize(user_vals[0], InputType::FLOAT).value_or(0);
+    float d_green =
+        UserInputUtil::deserialize(user_vals[1], InputType::FLOAT).value_or(0);
+    float d_blue =
+        UserInputUtil::deserialize(user_vals[2], InputType::FLOAT).value_or(0);
+    float d_alpha =
+        UserInputUtil::deserialize(user_vals[3], InputType::FLOAT).value_or(0);
+
+    QRgbaFloat<float> ret;
+
+    ret.setRed(d_red);
+    ret.setGreen(d_green);
+    ret.setBlue(d_blue);
+    ret.setAlpha(d_alpha);
+
+    return ret;
+  }
+
+  [[nodiscard]] static float getFloatFromUser(QWidget *parent) {
+    ModalValueGrabber modal(parent, 1, {"value"});
+    QList user_vals = modal.execModal();
+
+    return UserInputUtil::deserialize(user_vals[0], InputType::FLOAT)
+        .value_or(0);
+  }
+
+  static float getMaskSum(std::vector<std::vector<float>> mask) {
+      float sum = 0.0f;
+      for (auto const &row : mask)
+          for (auto const &e : row)
+              sum+=e;
+
+      return sum;
+  }
+
+  [[nodiscard]] static std::vector<std::vector<float>> decodeMaskFromMskFile(QUrl file_url) {
+
+    QFile file(file_url.path());
+    if (!file.open(QIODevice::ReadOnly)) {
+      qDebug() << "whoops";
+      throw 1; // idrc
     }
 
-    [[nodiscard]] QList<QString> execModal()
-    {
-        if (labels.size() != edits.size() || labels.size() != N)
-            throw std::runtime_error("Modal initialization was not performed correctly");
+    QTextStream in(&file);
 
-        const int ret = exec();
+    int width = 0, height = 0;
 
-        QList<QString> return_values(N);
+    in >> width >> height;
 
-        if (ret == QDialog::Rejected)
-            return return_values;
+    std::vector<std::vector<float>> mask(height, std::vector<float>(width, 0));
 
-        for (int i = 0; i < N; ++i) {
-            return_values[i] = edits[i]->text();
-        }
-
-        return return_values;
+    for (int y = 0; y < height; ++y)
+      for (int x = 0; x < height; ++x) {
+        in >> mask[y][x];
     }
 
-    [[nodiscard]] static QRgb getRgbaFromUser(QWidget *parent)
-    {
-        ModalValueGrabber modal(parent, 4, {"r", "g", "b", "a"});
-        QList user_vals = modal.execModal();
+    file.close();
 
-        float d_red = UserInputUtil::deserialize(user_vals[0], InputType::RGBA_UNIT).value_or(0);
-        float d_green = UserInputUtil::deserialize(user_vals[1], InputType::RGBA_UNIT).value_or(0);
-        float d_blue = UserInputUtil::deserialize(user_vals[2], InputType::RGBA_UNIT).value_or(0);
-        float d_alpha = UserInputUtil::deserialize(user_vals[3], InputType::RGBA_UNIT).value_or(0);
+    return mask;
+  }
 
-        return qRgba(d_red, d_green, d_blue, d_alpha);
+  [[nodiscard]] static std::vector<std::vector<float>>
+  loadMaskFromFileByModal(QWidget *parent) {
+
+    QUrl file = QFileDialog::getOpenFileUrl(parent, "Pick an image to load into the program", QUrl(), "Mask files (*.msk)");
+
+    if (file.isEmpty()) {
+      std::vector<std::vector<float>> mask(3, std::vector<float>(3, 1.0f / 9.0f));
+      qDebug() << "creating default mask";
+      return mask;
     }
 
-    [[nodiscard]] static QRgbaFloat<float> getRgbaFloatFromUser(QWidget *parent)
-    {
-        ModalValueGrabber modal(parent, 4, {"r", "g", "b", "a"});
-        QList user_vals = modal.execModal();
+    auto mask = decodeMaskFromMskFile(file);
+    float mask_sum = getMaskSum(mask);
 
-        float d_red = UserInputUtil::deserialize(user_vals[0], InputType::FLOAT).value_or(0);
-        float d_green = UserInputUtil::deserialize(user_vals[1], InputType::FLOAT).value_or(0);
-        float d_blue = UserInputUtil::deserialize(user_vals[2], InputType::FLOAT).value_or(0);
-        float d_alpha = UserInputUtil::deserialize(user_vals[3], InputType::FLOAT).value_or(0);
 
-        QRgbaFloat<float> ret;
+    // normalization
+    if (mask_sum != 0.0f)
+      for (auto &row : mask)
+          for (auto &e : row)
+               e /= mask_sum;
 
-        ret.setRed(d_red);
-        ret.setGreen(d_green);
-        ret.setBlue(d_blue);
-        ret.setAlpha(d_alpha);
-
-        return ret;
-    }
-
-    [[nodiscard]] static float getFloatFromUser(QWidget *parent)
-    {
-        ModalValueGrabber modal(parent, 1, {"value"});
-        QList user_vals = modal.execModal();
-
-        return UserInputUtil::deserialize(user_vals[0], InputType::FLOAT).value_or(0);
-    }
+    qInfo() << mask;
+    return mask;
+  }
 
 private:
-    size_t N;
-    std::vector<std::string_view> labels = {};
-    QList<QLineEdit *> edits;
-    QFormLayout *form_layout;
+  size_t N;
+  std::vector<std::string_view> labels = {};
+  QList<QLineEdit *> edits;
+  QFormLayout *form_layout;
 signals:
 };
 
